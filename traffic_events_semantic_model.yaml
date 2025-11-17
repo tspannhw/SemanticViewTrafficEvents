@@ -1,0 +1,346 @@
+name: Traffic Events Analytics
+description: Semantic model for analyzing NYC traffic events, camera feeds, and service alerts
+
+tables:
+  - name: traffic_events
+    description: Real-time NYC traffic event data including speed, travel time, and status for various road segments across all five boroughs
+    base_table:
+      database: DEMO
+      schema: DEMO
+      table: NYCTRAFFIC
+    primary_key:
+      columns:
+        - ID
+    dimensions:
+      - name: id
+        description: Unique identifier for each traffic event record
+        expr: ID
+        data_type: VARCHAR
+        unique: true
+      
+      - name: link_name
+        description: Name or description of the road segment or link (e.g., "12th Ave S 57th St - 45th St", "FDR N 25th - 63rd St")
+        expr: LINK_NAME
+        data_type: VARCHAR
+        synonyms:
+          - road_name
+          - street_name
+          - segment_name
+          - road_segment
+          - location_name
+      
+      - name: borough
+        description: NYC borough where the traffic event is located (Manhattan, Brooklyn, Queens, Bronx, or Staten Island)
+        expr: BOROUGH
+        data_type: VARCHAR
+        synonyms:
+          - area
+          - district
+          - location
+          - region
+          - neighborhood
+      
+      - name: status
+        description: Traffic status code indicating road conditions. Status codes include 0 (normal), -101 (no data), and other values indicating various traffic conditions
+        expr: STATUS
+        data_type: VARCHAR
+        synonyms:
+          - condition
+          - traffic_status
+          - road_status
+      
+      - name: link_id
+        description: Unique identifier for the road link
+        expr: LINK_ID
+        data_type: VARCHAR
+      
+      - name: owner
+        description: Owner or managing authority of the road segment
+        expr: OWNER
+        data_type: VARCHAR
+      
+      - name: transcom_id
+        description: TRANSCOM identifier for the traffic link
+        expr: TRANSCOM_ID
+        data_type: VARCHAR
+      
+      - name: data_as_of
+        description: Timestamp when the traffic data was collected
+        expr: DATA_AS_OF
+        data_type: VARCHAR
+        synonyms:
+          - timestamp
+          - recorded_time
+          - data_time
+    
+    measures:
+      - name: speed
+        description: Average speed in miles per hour on the road segment. Lower speeds may indicate congestion or traffic issues
+        expr: "CAST(SPEED AS FLOAT)"
+        data_type: FLOAT
+        default_aggregation: avg
+        synonyms:
+          - velocity
+          - average_speed
+          - mph
+          - speed_mph
+      
+      - name: travel_time
+        description: Travel time in seconds to traverse the road segment
+        expr: "CAST(TRAVEL_TIME AS FLOAT)"
+        data_type: FLOAT
+        default_aggregation: avg
+        synonyms:
+          - duration
+          - time
+          - travel_duration
+      
+      - name: event_count
+        description: Total number of traffic event records
+        expr: ID
+        data_type: NUMBER
+        default_aggregation: count
+        synonyms:
+          - count
+          - total_events
+          - number_of_events
+
+  - name: traffic_cameras
+    description: NYC traffic camera locations and feeds showing real-time traffic conditions
+    base_table:
+      database: DEMO
+      schema: DEMO
+      table: VWNYCTRAFFIC
+    dimensions:
+      - name: video_name
+        description: Name or identifier of the traffic camera location (e.g., "1 Avenue @ 124 Street")
+        expr: VIDEONAME
+        data_type: VARCHAR
+        synonyms:
+          - camera_name
+          - camera_location
+          - location
+      
+      - name: roadway_name
+        description: Name of the roadway or county where the camera is located
+        expr: ROADWAYNAME
+        data_type: VARCHAR
+        synonyms:
+          - road_name
+          - highway_name
+          - street_name
+      
+      - name: direction_of_travel
+        description: Direction of traffic being monitored (Northbound, Southbound, Eastbound, Westbound, Unknown)
+        expr: DIRECTIONOFTRAVEL
+        data_type: VARCHAR
+        synonyms:
+          - direction
+          - traffic_direction
+          - heading
+      
+      - name: filename
+        description: Image filename for the camera feed
+        expr: FILENAME
+        data_type: VARCHAR
+    
+    measures:
+      - name: latitude
+        description: Latitude coordinate of the camera location
+        expr: LATITUDE
+        data_type: FLOAT
+        default_aggregation: avg
+      
+      - name: longitude
+        description: Longitude coordinate of the camera location
+        expr: LONGITUDE
+        data_type: FLOAT
+        default_aggregation: avg
+      
+      - name: camera_count
+        description: Total number of traffic cameras
+        expr: VIDEONAME
+        data_type: NUMBER
+        default_aggregation: count
+        synonyms:
+          - count
+          - total_cameras
+
+  - name: service_alerts
+    description: Transit service alerts and notifications for NYC transit system including delays, closures, and detours
+    base_table:
+      database: DEMO
+      schema: DEMO
+      table: SERVICEALERTS
+    dimensions:
+      - name: alert_text
+        description: Brief summary or headline of the service alert
+        expr: ALERTTEXT
+        data_type: VARCHAR
+        synonyms:
+          - alert
+          - notification
+          - message
+          - summary
+      
+      - name: description_text
+        description: Detailed description of the service alert including affected routes and alternative services
+        expr: DESCRIPTIONTEXT
+        data_type: VARCHAR
+        synonyms:
+          - description
+          - details
+          - alert_details
+      
+      - name: route_id
+        description: Transit route identifier affected by the alert
+        expr: ROUTEID
+        data_type: VARCHAR
+        synonyms:
+          - route
+          - line
+          - transit_route
+      
+      - name: cause
+        description: Cause or reason for the service alert
+        expr: CAUSE
+        data_type: VARCHAR
+        synonyms:
+          - reason
+          - alert_cause
+      
+      - name: effect
+        description: Effect of the service disruption
+        expr: EFFECT
+        data_type: VARCHAR
+        synonyms:
+          - impact
+          - disruption
+      
+      - name: active_period_start
+        description: Start timestamp of the alert validity period
+        expr: ACTIVEPERIODSTART
+        data_type: VARCHAR
+        synonyms:
+          - start_time
+          - begins
+      
+      - name: active_period_end
+        description: End timestamp of the alert validity period
+        expr: ACTIVEPERIODEND
+        data_type: VARCHAR
+        synonyms:
+          - end_time
+          - expires
+      
+      - name: ts
+        description: Record timestamp
+        expr: TS
+        data_type: VARCHAR
+    
+    measures:
+      - name: alert_count
+        description: Total number of service alerts
+        expr: UUID
+        data_type: NUMBER
+        default_aggregation: count
+        synonyms:
+          - count
+          - total_alerts
+          - number_of_alerts
+
+# Verified queries that have been tested and work correctly
+verified_queries:
+  - name: events_in_manhattan
+    question: What traffic events are happening in Manhattan?
+    sql: |
+      SELECT 
+        LINK_NAME,
+        BOROUGH,
+        CAST(SPEED AS FLOAT) as SPEED,
+        CAST(TRAVEL_TIME AS FLOAT) as TRAVEL_TIME,
+        STATUS
+      FROM DEMO.DEMO.NYCTRAFFIC
+      WHERE BOROUGH = 'Manhattan'
+      LIMIT 100
+    verified_at: '2025-01-13'
+  
+  - name: slow_traffic_nyc
+    question: Show me traffic areas with slow speeds (under 20 mph) in New York
+    sql: |
+      SELECT 
+        LINK_NAME,
+        BOROUGH,
+        CAST(SPEED AS FLOAT) as SPEED,
+        STATUS
+      FROM DEMO.DEMO.NYCTRAFFIC
+      WHERE CAST(SPEED AS FLOAT) > 0 
+        AND CAST(SPEED AS FLOAT) < 20
+      ORDER BY SPEED ASC
+      LIMIT 100
+    verified_at: '2025-01-13'
+  
+  - name: traffic_stats_by_borough
+    question: What are the traffic statistics by borough in New York?
+    sql: |
+      SELECT 
+        BOROUGH,
+        COUNT(*) as TOTAL_EVENTS,
+        AVG(CAST(SPEED AS FLOAT)) as AVG_SPEED_MPH,
+        AVG(CAST(TRAVEL_TIME AS FLOAT)) as AVG_TRAVEL_TIME_SEC
+      FROM DEMO.DEMO.NYCTRAFFIC
+      WHERE CAST(SPEED AS FLOAT) > 0
+      GROUP BY BOROUGH
+      ORDER BY TOTAL_EVENTS DESC
+    verified_at: '2025-01-13'
+  
+  - name: traffic_cameras_manhattan
+    question: Show me traffic cameras in Manhattan
+    sql: |
+      SELECT 
+        VIDEONAME,
+        ROADWAYNAME,
+        LATITUDE,
+        LONGITUDE,
+        DIRECTIONOFTRAVEL
+      FROM DEMO.DEMO.VWNYCTRAFFIC
+      WHERE ROADWAYNAME ILIKE '%New York%'
+         OR ROADWAYNAME ILIKE '%Manhattan%'
+      LIMIT 100
+    verified_at: '2025-01-13'
+  
+  - name: recent_service_alerts
+    question: What are some recent transit service alerts?
+    sql: |
+      SELECT 
+        ALERTTEXT,
+        DESCRIPTIONTEXT,
+        ROUTEID,
+        CAUSE,
+        EFFECT
+      FROM DEMO.DEMO.SERVICEALERTS
+      WHERE ALERTTEXT IS NOT NULL 
+        AND ALERTTEXT != ''
+      LIMIT 50
+    verified_at: '2025-01-13'
+
+# Custom instructions for text-to-SQL accuracy
+instructions:
+  - "When users ask about New York or NYC, they are referring to New York City boroughs (Manhattan, Brooklyn, Queens, Bronx, Staten Island). Use the BOROUGH column to filter data."
+  - "When filtering by location or area, use the BOROUGH column with exact values: Manhattan, Brooklyn, Queens, Bronx, or Staten Island."
+  - "Speed is stored as VARCHAR but should be cast to FLOAT for numeric operations. Use CAST(SPEED AS FLOAT) for calculations and comparisons."
+  - "Travel time is stored as VARCHAR but should be cast to FLOAT for numeric operations. Use CAST(TRAVEL_TIME AS FLOAT) for calculations."
+  - "Status code 0 typically indicates normal traffic conditions. Status code -101 indicates no data available."
+  - "For questions about slow traffic or congestion, filter where CAST(SPEED AS FLOAT) is less than 20 mph."
+  - "For questions about fast traffic or clear roads, filter where CAST(SPEED AS FLOAT) is greater than 40 mph."
+  - "The LINK_NAME column contains descriptive road segment names including street names, directions, and landmarks."
+  - "Use ILIKE for case-insensitive pattern matching when searching text fields like LINK_NAME or ROADWAY_NAME."
+  - "When counting events, always filter out invalid or zero speed records for more accurate statistics."
+  - "For traffic cameras, the ROADWAYNAME column for Manhattan contains New York County or Manhattan."
+  - "Service alerts may have empty or null fields. Always check for non-empty values when querying ALERTTEXT or DESCRIPTIONTEXT."
+  - "Princeton is not in the current dataset which focuses on NYC traffic. Inform users that the data is limited to New York City boroughs."
+  - "When users ask about specific streets or roads, use LINK_NAME with ILIKE for flexible matching."
+  - "Always use fully qualified table names in the format DEMO.DEMO.TABLE_NAME for all SQL queries."
+  - "Limit result sets to reasonable sizes (typically 100-1000 rows) unless the user specifically requests more data."
+  - "For time-based queries, note that DATA_AS_OF contains timestamp information stored as VARCHAR."
+

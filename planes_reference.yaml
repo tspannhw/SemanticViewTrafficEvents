@@ -1,0 +1,278 @@
+# Reference Semantic Model Example: Aviation Analytics
+# This file demonstrates proper semantic model structure including relationships
+# Based on Snowflake Cortex Analyst Semantic Model Specification
+
+name: Aviation Analytics
+description: Semantic model for analyzing flight data including planes, flights, and airports with proper relationships
+
+tables:
+  # Base table 1: Aircraft/Planes
+  - name: planes
+    description: Aircraft information including manufacturer, model, and specifications
+    base_table:
+      database: AVIATION
+      schema: PUBLIC
+      table: PLANES
+    primary_key:
+      columns:
+        - TAIL_NUM
+    dimensions:
+      - name: tail_num
+        description: Aircraft tail number (unique identifier)
+        expr: TAIL_NUM
+        data_type: VARCHAR
+        unique: true
+        
+      - name: manufacturer
+        description: Aircraft manufacturer name
+        expr: MANUFACTURER
+        data_type: VARCHAR
+        synonyms:
+          - maker
+          - builder
+          - producer
+          
+      - name: model
+        description: Aircraft model designation
+        expr: MODEL
+        data_type: VARCHAR
+        synonyms:
+          - aircraft_model
+          - plane_model
+          
+      - name: aircraft_type
+        description: Type of aircraft
+        expr: AIRCRAFT_TYPE
+        data_type: VARCHAR
+        
+    measures:
+      - name: seats
+        description: Number of passenger seats
+        expr: SEATS
+        data_type: NUMBER
+        default_aggregation: avg
+        
+      - name: plane_count
+        description: Count of aircraft
+        expr: TAIL_NUM
+        data_type: NUMBER
+        default_aggregation: count
+
+  # Base table 2: Flights
+  - name: flights
+    description: Flight records including departure, arrival, and delay information
+    base_table:
+      database: AVIATION
+      schema: PUBLIC
+      table: FLIGHTS
+    primary_key:
+      columns:
+        - FLIGHT_ID
+    dimensions:
+      - name: flight_id
+        description: Unique flight identifier
+        expr: FLIGHT_ID
+        data_type: VARCHAR
+        unique: true
+        
+      - name: tail_num
+        description: Aircraft tail number for this flight
+        expr: TAIL_NUM
+        data_type: VARCHAR
+        
+      - name: origin_airport
+        description: Departure airport code
+        expr: ORIGIN
+        data_type: VARCHAR
+        synonyms:
+          - departure_airport
+          - from_airport
+          - origin
+          
+      - name: dest_airport
+        description: Arrival airport code
+        expr: DEST
+        data_type: VARCHAR
+        synonyms:
+          - arrival_airport
+          - destination
+          - to_airport
+          
+      - name: flight_date
+        description: Date of the flight
+        expr: FLIGHT_DATE
+        data_type: DATE
+        
+    measures:
+      - name: dep_delay
+        description: Departure delay in minutes (negative means early)
+        expr: DEP_DELAY
+        data_type: NUMBER
+        default_aggregation: avg
+        
+      - name: arr_delay
+        description: Arrival delay in minutes (negative means early)
+        expr: ARR_DELAY
+        data_type: NUMBER
+        default_aggregation: avg
+        
+      - name: flight_count
+        description: Total number of flights
+        expr: FLIGHT_ID
+        data_type: NUMBER
+        default_aggregation: count
+
+  # Base table 3: Airports
+  - name: airports
+    description: Airport information including location and timezone
+    base_table:
+      database: AVIATION
+      schema: PUBLIC
+      table: AIRPORTS
+    primary_key:
+      columns:
+        - AIRPORT_CODE
+    dimensions:
+      - name: airport_code
+        description: Three-letter airport code (IATA)
+        expr: AIRPORT_CODE
+        data_type: VARCHAR
+        unique: true
+        
+      - name: airport_name
+        description: Full name of the airport
+        expr: AIRPORT_NAME
+        data_type: VARCHAR
+        synonyms:
+          - name
+          - facility_name
+          
+      - name: city
+        description: City where airport is located
+        expr: CITY
+        data_type: VARCHAR
+        
+      - name: state
+        description: State where airport is located
+        expr: STATE
+        data_type: VARCHAR
+        
+    measures:
+      - name: latitude
+        description: Airport latitude coordinate
+        expr: LATITUDE
+        data_type: FLOAT
+        default_aggregation: avg
+        
+      - name: longitude
+        description: Airport longitude coordinate
+        expr: LONGITUDE
+        data_type: FLOAT
+        default_aggregation: avg
+        
+      - name: airport_count
+        description: Count of airports
+        expr: AIRPORT_CODE
+        data_type: NUMBER
+        default_aggregation: count
+
+# Relationships define how tables connect to each other
+relationships:
+  # Relationship 1: Flights to Planes (many flights can use one plane)
+  - name: flights_to_planes
+    left_table: flights
+    right_table: planes
+    relationship_columns:
+      - left_column: tail_num
+        right_column: tail_num
+    join_type: left_outer
+    relationship_type: many_to_one
+    
+  # Relationship 2: Flights to Origin Airports (many flights from one airport)
+  - name: flights_to_origin_airport
+    left_table: flights
+    right_table: airports
+    relationship_columns:
+      - left_column: origin_airport
+        right_column: airport_code
+    join_type: left_outer
+    relationship_type: many_to_one
+    
+  # Relationship 3: Flights to Destination Airports (many flights to one airport)
+  - name: flights_to_dest_airport
+    left_table: flights
+    right_table: airports
+    relationship_columns:
+      - left_column: dest_airport
+        right_column: airport_code
+    join_type: left_outer
+    relationship_type: many_to_one
+
+# Verified queries that have been tested and work correctly
+verified_queries:
+  - name: delays_by_manufacturer
+    question: What is the average delay by aircraft manufacturer?
+    sql: |
+      SELECT 
+        p.MANUFACTURER,
+        COUNT(*) as FLIGHT_COUNT,
+        AVG(f.DEP_DELAY) as AVG_DEP_DELAY,
+        AVG(f.ARR_DELAY) as AVG_ARR_DELAY
+      FROM AVIATION.PUBLIC.FLIGHTS f
+      LEFT JOIN AVIATION.PUBLIC.PLANES p ON f.TAIL_NUM = p.TAIL_NUM
+      WHERE f.DEP_DELAY IS NOT NULL
+      GROUP BY p.MANUFACTURER
+      ORDER BY AVG_ARR_DELAY DESC
+      LIMIT 20
+    verified_at: '2025-01-13'
+    
+  - name: flights_from_jfk
+    question: Show me flights departing from JFK airport
+    sql: |
+      SELECT 
+        f.FLIGHT_ID,
+        f.ORIGIN,
+        f.DEST,
+        a.AIRPORT_NAME as DEST_AIRPORT_NAME,
+        f.FLIGHT_DATE,
+        f.DEP_DELAY,
+        f.ARR_DELAY
+      FROM AVIATION.PUBLIC.FLIGHTS f
+      LEFT JOIN AVIATION.PUBLIC.AIRPORTS a ON f.DEST = a.AIRPORT_CODE
+      WHERE f.ORIGIN = 'JFK'
+      ORDER BY f.FLIGHT_DATE DESC
+      LIMIT 100
+    verified_at: '2025-01-13'
+    
+  - name: airport_stats_by_state
+    question: What are flight statistics by state?
+    sql: |
+      SELECT 
+        a.STATE,
+        COUNT(DISTINCT a.AIRPORT_CODE) as AIRPORT_COUNT,
+        COUNT(f.FLIGHT_ID) as TOTAL_FLIGHTS,
+        AVG(f.ARR_DELAY) as AVG_ARRIVAL_DELAY
+      FROM AVIATION.PUBLIC.AIRPORTS a
+      LEFT JOIN AVIATION.PUBLIC.FLIGHTS f ON a.AIRPORT_CODE = f.ORIGIN
+      WHERE a.STATE IS NOT NULL
+      GROUP BY a.STATE
+      ORDER BY TOTAL_FLIGHTS DESC
+      LIMIT 25
+    verified_at: '2025-01-13'
+
+# Custom instructions for text-to-SQL accuracy
+instructions:
+  - "Use fully qualified table names (DATABASE.SCHEMA.TABLE) in all generated SQL queries."
+  - "When joining flights to planes, use the TAIL_NUM column as the join key."
+  - "When joining flights to airports, use ORIGIN or DEST from flights and AIRPORT_CODE from airports."
+  - "Delay values are in minutes. Negative values indicate early departure or arrival."
+  - "Always filter out NULL values in delay columns when calculating statistics."
+  - "Airport codes are typically 3-letter IATA codes (e.g., JFK, LAX, ORD)."
+  - "For questions about specific airports, match on the airport_code dimension."
+  - "For questions about locations, use the city or state dimensions from the airports table."
+  - "The relationship between flights and planes is many-to-one (many flights can use one plane)."
+  - "The relationship between flights and airports is many-to-one for both origin and destination."
+  - "Use LEFT OUTER joins when you want to include flights even if aircraft or airport details are missing."
+  - "Use INNER joins only when you need to exclude records without matching relationships."
+  - "Limit result sets appropriately (typically 100-1000 rows) unless specifically requested otherwise."
+
